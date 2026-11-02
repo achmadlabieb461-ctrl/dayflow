@@ -81,6 +81,9 @@
         #habit-chart-wrapper { position: relative; width: 100%; height: 200px; }
         #habit-chart { display: block; }
 
+        #calendar-chart-wrapper { position: relative; width: 100%; height: 220px; }
+        #calendar-chart { display: block; }
+
         @keyframes pulseGlow {
             0%, 100% { box-shadow: 0 0 0 0 rgba(184, 243, 107, 0.5); }
             50% { box-shadow: 0 0 0 8px rgba(184, 243, 107, 0); }
@@ -158,6 +161,15 @@
                     </div>
                     <div id="cal-days-grid" class="calendar-grid text-sm font-semibold"></div>
                 </div>
+
+                <!-- Grafik Perkembangan Bulanan -->
+                <div class="bg-lightSurface dark:bg-darkSurface rounded-3xl p-6 shadow-sm border border-lightSurface2 dark:border-darkSurface2 mt-4">
+                    <h3 class="font-semibold text-sm mb-4">Penyelesaian Tugas Bulan Ini</h3>
+                    <div id="calendar-chart-wrapper">
+                        <canvas id="calendar-chart"></canvas>
+                    </div>
+                </div>
+
                 <div class="space-y-4 mt-6">
                     <h3 class="font-semibold text-lg" id="selected-date-title">Aktivitas Terpilih</h3>
                     <div id="cal-day-details" class="space-y-3">
@@ -223,7 +235,6 @@
                         <h3 class="font-semibold text-lg">Live Running Tracker</h3>
                         <span id="run-status-badge" class="text-xs font-medium px-2 py-1 rounded-md bg-lightSurface2 dark:bg-darkSurface2 text-lightText2 dark:text-darkText2">Siap</span>
                     </div>
-                    <!-- MAP: Menggunakan OpenStreetMap -->
                     <div id="run-map" class="w-full h-48 bg-lightSurface2 dark:bg-darkSurface2 rounded-xl mb-4 relative z-0"></div>
                     <div class="grid grid-cols-4 gap-2 text-center mb-6">
                         <div>
@@ -468,6 +479,7 @@
         let currentView = 'view-today';
         
         let habitChartInstance = null;
+        let calendarChartInstance = null; // Instance baru untuk grafik kalender
         let habitChartRange = 7;
         let runMap = null;
         let runPolyline = null;
@@ -484,6 +496,7 @@
             htmlEl.classList.toggle('dark');
             localStorage.setItem('dayflow_theme', htmlEl.classList.contains('dark') ? 'dark' : 'light');
             if (currentView === 'view-habits') loadHabits();
+            if (currentView === 'view-calendar') loadCalendar();
         });
         if (localStorage.getItem('dayflow_theme') === 'light') htmlEl.classList.remove('dark');
 
@@ -511,7 +524,7 @@
 
         document.getElementById('auth-form').onsubmit = async (e) => {
             e.preventDefault();
-            const email = document.getElementById('auth-email').value.trim(); // Tambah trim
+            const email = document.getElementById('auth-email').value.trim();
             const password = document.getElementById('auth-password').value;
             
             const btn = document.getElementById('btn-login');
@@ -534,7 +547,7 @@
         };
 
         document.getElementById('btn-register').onclick = async () => {
-            const email = document.getElementById('auth-email').value.trim(); // Tambah trim
+            const email = document.getElementById('auth-email').value.trim();
             const password = document.getElementById('auth-password').value;
             if(!email || !password) return alert("Isi email dan password terlebih dahulu.");
             
@@ -574,13 +587,44 @@
             document.getElementById('current-date-text').textContent = fmtRead(currentDate);
             const dateStr = fmtDate(currentDate);
             
-            const { data: acts, error } = await supabaseClient
+            let { data: acts, error } = await supabaseClient
                 .from('activities')
                 .select('*')
                 .eq('date', dateStr)
                 .order('time', { ascending: true });
 
             if(error) { console.error(error); return; }
+
+            // LOGIKA AUTO-CARRY OVER (Menyalin kegiatan dari hari sebelumnya)
+            if (acts.length === 0) {
+                let yesterday = new Date(currentDate);
+                yesterday.setDate(yesterday.getDate() - 1);
+                const yesterdayStr = fmtDate(yesterday);
+
+                const { data: prevActs } = await supabaseClient
+                    .from('activities')
+                    .select('*')
+                    .eq('date', yesterdayStr)
+                    .order('time', { ascending: true });
+
+                if (prevActs && prevActs.length > 0) {
+                    // Salin data, buang ID lama, ganti tanggal ke hari ini, reset status ke Planned
+                    const newActs = prevActs.map(a => {
+                        const { id, ...rest } = a;
+                        return { ...rest, date: dateStr, status: 'Planned' };
+                    });
+                    
+                    await supabaseClient.from('activities').insert(newActs);
+                    
+                    // Ambil ulang data hari ini setelah disalin
+                    const { data: newActsData } = await supabaseClient
+                        .from('activities')
+                        .select('*')
+                        .eq('date', dateStr)
+                        .order('time', { ascending: true });
+                    acts = newActsData;
+                }
+            }
             
             const total = acts.length;
             const completed = acts.filter(a => a.status === 'Completed').length;
@@ -657,9 +701,10 @@
             const startDate = `${y}-${String(m+1).padStart(2,'0')}-01`;
             const endDate = `${y}-${String(m+1).padStart(2,'0')}-${String(daysInMonth).padStart(2,'0')}`;
             
+            // Ambil data beserta status untuk grafik
             const { data: acts, error } = await supabaseClient
                 .from('activities')
-                .select('date')
+                .select('date, status')
                 .gte('date', startDate)
                 .lte('date', endDate);
                 
@@ -668,7 +713,9 @@
             const actsMap = {};
             if(acts) {
                 acts.forEach(a => {
-                    actsMap[a.date] = (actsMap[a.date] || 0) + 1;
+                    if(!actsMap[a.date]) actsMap[a.date] = { total: 0, completed: 0 };
+                    actsMap[a.date].total++;
+                    if(a.status === 'Completed') actsMap[a.date].completed++;
                 });
             }
 
@@ -684,6 +731,81 @@
                         <span>${d}</span>${hasActs}
                     </div>`;
             }
+
+            // Render Grafik Kalender
+            renderCalendarChart(y, m, daysInMonth, actsMap);
+        }
+
+        function renderCalendarChart(year, month, days, actsMap) {
+            const canvas = document.getElementById('calendar-chart');
+            if (!canvas) return;
+            const ctx = canvas.getContext('2d');
+            
+            const labels = [];
+            const completedData = [];
+            const pendingData = [];
+            
+            for(let d = 1; d <= days; d++) {
+                labels.push(d);
+                const dateStr = `${year}-${String(month+1).padStart(2,'0')}-${String(d).padStart(2,'0')}`;
+                const dayData = actsMap[dateStr] || { total: 0, completed: 0 };
+                completedData.push(dayData.completed);
+                pendingData.push(dayData.total - dayData.completed);
+            }
+
+            const isDark = document.documentElement.classList.contains('dark');
+            const colorAccent = isDark ? '#B8F36B' : '#78B83D';
+            const colorPending = isDark ? '#4B5563' : '#D1D5DB'; // Warna abu untuk belum selesai
+            const colorText = isDark ? '#929B91' : '#6E786D';
+            const colorGrid = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
+
+            if (calendarChartInstance) {
+                calendarChartInstance.destroy();
+            }
+
+            calendarChartInstance = new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: labels,
+                    datasets: [
+                        {
+                            label: 'Selesai',
+                            data: completedData,
+                            backgroundColor: colorAccent,
+                            borderRadius: 4,
+                            stack: 'stack0'
+                        },
+                        {
+                            label: 'Belum Selesai',
+                            data: pendingData,
+                            backgroundColor: colorPending,
+                            borderRadius: 4,
+                            stack: 'stack0'
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true, 
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { position: 'bottom', labels: { color: colorText, boxWidth: 12, font: {size: 10} } },
+                        tooltip: { mode: 'index', intersect: false }
+                    },
+                    scales: {
+                        x: { 
+                            stacked: true, 
+                            grid: { display: false }, 
+                            ticks: { color: colorText, font: {size: 9}, autoSkip: true, maxTicksLimit: 15 } 
+                        },
+                        y: { 
+                            stacked: true, 
+                            beginAtZero: true, 
+                            grid: { color: colorGrid, drawBorder: false }, 
+                            ticks: { color: colorText, stepSize: 1, precision: 0, font: {size: 10} } 
+                        }
+                    }
+                }
+            });
         }
 
         async function showCalDayDetails(dateStr) {
@@ -698,11 +820,18 @@
                 
             const container = document.getElementById('cal-day-details');
             if(error || !acts || !acts.length) { container.innerHTML = `<p class="text-sm text-lightText2">Tidak ada aktivitas.</p>`; return; }
-            container.innerHTML = acts.map(a => `
+            
+            // LOGIKA TERCORET/MERAH JIKA TIDAK SELESAI
+            container.innerHTML = acts.map(a => {
+                const isCompleted = a.status === 'Completed';
+                const titleClass = isCompleted ? 'font-medium text-lightText dark:text-darkText' : 'font-medium text-[#D0021B] line-through opacity-80';
+                
+                return `
                 <div class="p-3 bg-lightSurface dark:bg-darkSurface rounded-xl border border-lightSurface2 dark:border-darkSurface2 text-sm flex justify-between">
-                    <span class="font-medium">${a.title}</span><span class="text-lightText2">${a.time}</span>
+                    <span class="${titleClass}">${a.title}</span>
+                    <span class="text-lightText2 ${isCompleted ? '' : 'text-[#D0021B]'}">${a.time}</span>
                 </div>
-            `).join('');
+            `}).join('');
         }
 
         document.getElementById('cal-prev').onclick = () => { calCurrentMonth.setMonth(calCurrentMonth.getMonth()-1); loadCalendar(); };
@@ -1102,7 +1231,7 @@
                 }
             } else {
                 document.getElementById('activity-form').reset();
-                document.getElementById('act-id').value = ''; // PERBAIKAN: Pastikan ID kosong agar tidak menimpa data lama
+                document.getElementById('act-id').value = ''; 
                 document.getElementById('modal-title').textContent = "Tambah Aktivitas";
                 document.getElementById('btn-act-delete').classList.add('hide');
                 const d = new Date(); d.setMinutes(Math.ceil(d.getMinutes()/5)*5);
@@ -1126,7 +1255,6 @@
             };
             const id = document.getElementById('act-id').value;
             
-            // PERBAIKAN: Memastikan kondisi update vs insert berjalan dengan benar
             if(id && id.trim() !== '') {
                 await supabaseClient.from('activities').update(data).eq('id', id);
             } else {
