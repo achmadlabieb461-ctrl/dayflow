@@ -89,6 +89,13 @@
             50% { box-shadow: 0 0 0 8px rgba(184, 243, 107, 0); }
         }
         .pulse-glow { animation: pulseGlow 2s infinite; }
+
+        @keyframes bellRing {
+            0%, 100% { transform: rotate(0); }
+            15%, 45%, 75% { transform: rotate(-15deg); }
+            30%, 60%, 90% { transform: rotate(15deg); }
+        }
+        .bell-ring { animation: bellRing 1.5s ease-in-out infinite; display: inline-block; }
     </style>
 </head>
 <body class="bg-lightBg dark:bg-darkBg text-lightText dark:text-darkText smooth-transition">
@@ -313,6 +320,18 @@
                     </div>
 
                     <div class="bg-lightSurface dark:bg-darkSurface rounded-3xl p-6 shadow-sm border border-lightSurface2 dark:border-darkSurface2 space-y-2">
+                        <h4 class="text-sm font-semibold text-lightText2 dark:text-darkText2 uppercase tracking-wide mb-4">Notifikasi & Pengingat</h4>
+                        <button id="btn-enable-notif" class="w-full text-left py-3 px-4 rounded-xl bg-lightSurface2/50 dark:bg-darkSurface2/50 flex justify-between items-center hover:bg-lightSurface2 dark:hover:bg-darkSurface2 smooth-transition">
+                            <span class="flex items-center gap-2"><i class="ph ph-bell text-lightAccent dark:text-darkAccent"></i> Aktifkan Izin Notifikasi</span>
+                            <span id="notif-status-label" class="text-xs text-lightText2 dark:text-darkText2">Belum</span>
+                        </button>
+                        <button onclick="testVibrate()" class="w-full text-left py-3 px-4 rounded-xl bg-lightSurface2/50 dark:bg-darkSurface2/50 flex justify-between items-center hover:bg-lightSurface2 dark:hover:bg-darkSurface2 smooth-transition">
+                            <span class="flex items-center gap-2"><i class="ph ph-vibrate text-[#F5A623]"></i> Tes Getaran</span>
+                            <i class="ph ph-caret-right text-lightText2 dark:text-darkText2"></i>
+                        </button>
+                    </div>
+
+                    <div class="bg-lightSurface dark:bg-darkSurface rounded-3xl p-6 shadow-sm border border-lightSurface2 dark:border-darkSurface2 space-y-2">
                         <h4 class="text-sm font-semibold text-lightText2 dark:text-darkText2 uppercase tracking-wide mb-4">Manajemen Data Cloud</h4>
                         <button onclick="exportData()" class="w-full text-left py-3 px-4 rounded-xl bg-lightSurface2/50 dark:bg-darkSurface2/50 flex justify-between items-center hover:bg-lightSurface2 dark:hover:bg-darkSurface2 smooth-transition">
                             <span class="flex items-center gap-2"><i class="ph ph-export text-lightAccent dark:text-darkAccent"></i> Export Data (JSON)</span>
@@ -396,6 +415,20 @@
                         <label class="block text-sm font-medium text-lightText2 dark:text-darkText2 mb-1">Catatan</label>
                         <textarea id="act-notes" rows="2" placeholder="Detail..." class="w-full bg-lightSurface dark:bg-darkBg border border-lightSurface2 dark:border-darkSurface2 rounded-xl px-4 py-3 focus:outline-none focus:border-lightAccent dark:focus:border-darkAccent transition-colors"></textarea>
                     </div>
+                    <!-- REMINDER TOGGLE -->
+                    <div class="flex items-center justify-between bg-lightSurface dark:bg-darkBg border border-lightSurface2 dark:border-darkSurface2 rounded-xl px-4 py-3">
+                        <div class="flex items-center gap-2">
+                            <i class="ph ph-bell text-lg text-lightText2 dark:text-darkText2"></i>
+                            <div>
+                                <span class="text-sm font-medium block">Pengingat</span>
+                                <span class="text-[11px] text-lightText2 dark:text-darkText2">Getar + notifikasi hening</span>
+                            </div>
+                        </div>
+                        <label class="relative inline-flex items-center cursor-pointer">
+                            <input type="checkbox" id="act-reminder" class="sr-only peer">
+                            <div class="w-11 h-6 bg-lightSurface2 dark:bg-darkSurface2 rounded-full peer-checked:after:translate-x-full after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-lightAccent dark:peer-checked:bg-darkAccent"></div>
+                        </label>
+                    </div>
                     <div class="pt-4 flex gap-3">
                         <button type="button" id="btn-act-delete" class="hide flex-1 py-3 px-4 bg-status-skipped/10 text-status-skipped font-semibold rounded-xl hover:bg-status-skipped/20 transition-colors">Hapus</button>
                         <button type="submit" class="flex-[2] py-3 px-4 bg-lightAccent dark:bg-darkAccent text-darkBg font-semibold rounded-xl hover:opacity-90 transition-opacity">Simpan</button>
@@ -407,16 +440,18 @@
         <div id="modal-container-habit" class="modal-overlay fixed inset-0 z-50 bg-black/60 flex items-end justify-center sm:items-center">
             <div class="modal-content bg-lightBg dark:bg-darkSurface w-full max-w-md rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl border border-lightSurface2 dark:border-darkSurface2 max-h-[90vh] overflow-y-auto">
                 <div class="flex justify-between items-center mb-6">
-                    <h3 class="text-xl font-semibold">Tambah Kebiasaan</h3>
+                    <h3 id="habit-modal-title" class="text-xl font-semibold">Tambah Kebiasaan</h3>
                     <button class="modal-close p-2 rounded-full bg-lightSurface2 dark:bg-darkSurface2 hover:bg-lightText2/20 dark:hover:bg-darkText2/20 smooth-transition"><i class="ph ph-x text-lg"></i></button>
                 </div>
                 <form id="habit-form" class="space-y-4">
+                    <input type="hidden" id="habit-id">
                     <div>
                         <label class="block text-sm font-medium text-lightText2 dark:text-darkText2 mb-1">Nama Kebiasaan</label>
                         <input type="text" id="habit-title" required placeholder="Cth: Minum 2L Air" class="w-full bg-lightSurface dark:bg-darkBg border border-lightSurface2 dark:border-darkSurface2 rounded-xl px-4 py-3 focus:outline-none focus:border-lightAccent dark:focus:border-darkAccent transition-colors">
                     </div>
                     <div class="pt-4 flex gap-3">
-                        <button type="submit" class="w-full py-3 px-4 bg-lightAccent dark:bg-darkAccent text-darkBg font-semibold rounded-xl hover:opacity-90 transition-opacity">Simpan Kebiasaan</button>
+                        <button type="button" id="btn-habit-delete" class="hide flex-1 py-3 px-4 bg-status-skipped/10 text-status-skipped font-semibold rounded-xl hover:bg-status-skipped/20 transition-colors">Hapus</button>
+                        <button type="submit" class="flex-[2] py-3 px-4 bg-lightAccent dark:bg-darkAccent text-darkBg font-semibold rounded-xl hover:opacity-90 transition-opacity">Simpan Kebiasaan</button>
                     </div>
                 </form>
             </div>
@@ -455,8 +490,8 @@
 
     <script>
         /* --- 1. KONFIGURASI SUPABASE --- */
-        const SUPABASE_URL = 'https://drualwqycyjwvfmnhxye.supabase.co'; 
-        const SUPABASE_ANON_KEY = 'sb_publishable_1cT7v7fyWCSuIhAlEhPQyA_QWkvO6N1'; 
+        const SUPABASE_URL = 'https://efxscsnynrydedmppdqz.supabase.co/rest/v1/'; 
+        const SUPABASE_ANON_KEY = 'sb_publishable_FWlrSruwkUzmfe_gEMfH9Q_MNO6vGBc'; 
 
         const supabaseClient = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
 
@@ -479,7 +514,7 @@
         let currentView = 'view-today';
         
         let habitChartInstance = null;
-        let calendarChartInstance = null; // Instance baru untuk grafik kalender
+        let calendarChartInstance = null;
         let habitChartRange = 7;
         let runMap = null;
         let runPolyline = null;
@@ -504,6 +539,122 @@
         const fmtDate = (d) => `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
         const fmtRead = (d) => ['Min','Sen','Sel','Rab','Kam','Jum','Sab'][d.getDay()] + `, ${d.getDate()} ` + ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'][d.getMonth()] + ` ${d.getFullYear()}`;
 
+        /* --- REMINDER STORAGE (localStorage per-device) --- */
+        function getReminders() {
+            try { return JSON.parse(localStorage.getItem('dayflow_reminders') || '{}'); } catch { return {}; }
+        }
+        function setReminderState(id, enabled) {
+            const r = getReminders();
+            if (enabled) r[id] = true; else delete r[id];
+            localStorage.setItem('dayflow_reminders', JSON.stringify(r));
+        }
+        function getNotified() {
+            try { return JSON.parse(localStorage.getItem('dayflow_notified') || '{}'); } catch { return {}; }
+        }
+        function markNotified(key) {
+            const n = getNotified(); n[key] = Date.now();
+            localStorage.setItem('dayflow_notified', JSON.stringify(n));
+        }
+        function cleanupNotified() {
+            const n = getNotified();
+            const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+            let changed = false;
+            for (const k in n) { if (n[k] < cutoff) { delete n[k]; changed = true; } }
+            if (changed) localStorage.setItem('dayflow_notified', JSON.stringify(n));
+        }
+
+        /* --- NOTIFICATION HELPERS --- */
+        async function requestNotificationPermission() {
+            if (!('Notification' in window)) return false;
+            if (Notification.permission === 'granted') return true;
+            if (Notification.permission === 'denied') return false;
+            try {
+                const p = await Notification.requestPermission();
+                return p === 'granted';
+            } catch { return false; }
+        }
+
+        async function showActivityNotification(act) {
+            try { if (navigator.vibrate) navigator.vibrate([300, 150, 300, 150, 300]); } catch (e) {}
+
+            const title = `⏰ ${act.title}`;
+            const body  = `Jadwal ${act.time} • ${act.category}`;
+
+            try {
+                if ('serviceWorker' in navigator && navigator.serviceWorker.controller) {
+                    const reg = await navigator.serviceWorker.ready;
+                    await reg.showNotification(title, {
+                        body,
+                        tag: `dayflow-act-${act.id}`,
+                        silent: true,
+                        renotify: false,
+                        requireInteraction: false,
+                        vibrate: [300, 150, 300, 150, 300],
+                        data: { actId: act.id }
+                    });
+                    return;
+                }
+            } catch (e) { console.warn('SW notification failed', e); }
+
+            try {
+                if ('Notification' in window && Notification.permission === 'granted') {
+                    new Notification(title, { body, silent: true, tag: `dayflow-act-${act.id}` });
+                }
+            } catch (e) { console.warn('Notification failed', e); }
+        }
+
+        /* --- REMINDER LOOP --- */
+        let reminderCheckInterval = null;
+        async function checkReminders() {
+            if (!currentUser) return;
+            if (!('Notification' in window) || Notification.permission !== 'granted') return;
+
+            const now = new Date();
+            const dateStr = fmtDate(now);
+            const nowHM = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}`;
+
+            const { data: acts, error } = await supabaseClient
+                .from('activities').select('*').eq('date', dateStr);
+            if (error || !acts) return;
+
+            const reminders = getReminders();
+            const notified = getNotified();
+
+            for (const act of acts) {
+                if (!reminders[act.id]) continue;
+                if (act.time !== nowHM) continue;
+                const key = `${act.id}_${dateStr}`;
+                if (notified[key]) continue;
+                await showActivityNotification(act);
+                markNotified(key);
+            }
+        }
+        function startReminderLoop() {
+            if (reminderCheckInterval) return;
+            cleanupNotified();
+            reminderCheckInterval = setInterval(checkReminders, 20000);
+            checkReminders();
+        }
+
+        /* --- NOTIFICATION PROFILE UI --- */
+        function updateNotifUI() {
+            const label = document.getElementById('notif-status-label');
+            if (!label) return;
+            if (!('Notification' in window)) { label.textContent = 'Tidak didukung'; return; }
+            const p = Notification.permission;
+            label.textContent = p === 'granted' ? 'Aktif ✓' : (p === 'denied' ? 'Ditolak' : 'Belum');
+            label.classList.toggle('text-lightAccent', p === 'granted');
+            label.classList.toggle('dark:text-darkAccent', p === 'granted');
+        }
+        function testVibrate() {
+            if (navigator.vibrate) {
+                navigator.vibrate([300, 150, 300, 150, 300]);
+                alert('HP seharusnya bergetar (jika didukung).');
+            } else {
+                alert('Perangkat ini tidak mendukung getaran via browser.');
+            }
+        }
+
         /* --- AUTHENTICATION (SUPABASE AUTH) --- */
         async function checkAuth() {
             const { data: { session }, error } = await supabaseClient.auth.getSession();
@@ -512,7 +663,7 @@
                 document.getElementById('auth-logged-out').classList.add('hide');
                 document.getElementById('auth-logged-in').classList.remove('hide');
                 document.getElementById('profile-email').textContent = currentUser.email;
-                
+                updateNotifUI();
                 loadToday();
             } else {
                 currentUser = null;
@@ -608,7 +759,6 @@
                     .order('time', { ascending: true });
 
                 if (prevActs && prevActs.length > 0) {
-                    // Salin data, buang ID lama, ganti tanggal ke hari ini, reset status ke Planned
                     const newActs = prevActs.map(a => {
                         const { id, ...rest } = a;
                         return { ...rest, date: dateStr, status: 'Planned' };
@@ -616,7 +766,6 @@
                     
                     await supabaseClient.from('activities').insert(newActs);
                     
-                    // Ambil ulang data hari ini setelah disalin
                     const { data: newActsData } = await supabaseClient
                         .from('activities')
                         .select('*')
@@ -643,6 +792,7 @@
                 container.innerHTML = `<div class="text-center py-10 text-lightText2 text-sm italic">Belum ada aktivitas hari ini.</div>`;
                 return;
             }
+            const reminders = getReminders();
             container.innerHTML = acts.map(act => {
                 const catObj = categories.find(c => c.id === act.category) || categories[categories.length-1];
                 let colorCls = 'text-lightText2', dotCls = 'bg-lightText2 dark:bg-darkText2', cardOpa = 'opacity-100';
@@ -653,6 +803,7 @@
                 
                 const isCompleted = act.status === 'Completed';
                 const checkIcon = isCompleted ? 'ph-check-circle text-lightAccent dark:text-darkAccent' : 'ph-circle text-lightText2 dark:text-darkText2';
+                const hasReminder = !!reminders[act.id];
 
                 return `
                 <div class="timeline-item relative flex gap-4 w-full cursor-pointer group" onclick="openActModal(${act.id})">
@@ -669,7 +820,10 @@
                             <div class="flex-1">
                                 <div class="flex justify-between items-start mb-1">
                                     <h4 class="font-semibold text-[15px]">${act.title}</h4>
-                                    <span class="text-xs font-medium px-2 py-0.5 rounded-md border border-lightSurface2 dark:border-darkSurface2 ${colorCls}">${act.status}</span>
+                                    <div class="flex items-center gap-1">
+                                        ${hasReminder ? `<i class="ph ph-bell-ringing text-xs text-lightAccent dark:text-darkAccent" title="Pengingat aktif"></i>` : ''}
+                                        <span class="text-xs font-medium px-2 py-0.5 rounded-md border border-lightSurface2 dark:border-darkSurface2 ${colorCls}">${act.status}</span>
+                                    </div>
                                 </div>
                                 <div class="flex items-center gap-3 text-xs text-lightText2 dark:text-darkText2">
                                     <span><i class="ph ph-clock"></i> ${act.time}</span>
@@ -701,7 +855,6 @@
             const startDate = `${y}-${String(m+1).padStart(2,'0')}-01`;
             const endDate = `${y}-${String(m+1).padStart(2,'0')}-${String(daysInMonth).padStart(2,'0')}`;
             
-            // Ambil data beserta status untuk grafik
             const { data: acts, error } = await supabaseClient
                 .from('activities')
                 .select('date, status')
@@ -732,7 +885,6 @@
                     </div>`;
             }
 
-            // Render Grafik Kalender
             renderCalendarChart(y, m, daysInMonth, actsMap);
         }
 
@@ -755,7 +907,7 @@
 
             const isDark = document.documentElement.classList.contains('dark');
             const colorAccent = isDark ? '#B8F36B' : '#78B83D';
-            const colorPending = isDark ? '#4B5563' : '#D1D5DB'; // Warna abu untuk belum selesai
+            const colorPending = isDark ? '#4B5563' : '#D1D5DB';
             const colorText = isDark ? '#929B91' : '#6E786D';
             const colorGrid = isDark ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.06)';
 
@@ -821,7 +973,6 @@
             const container = document.getElementById('cal-day-details');
             if(error || !acts || !acts.length) { container.innerHTML = `<p class="text-sm text-lightText2">Tidak ada aktivitas.</p>`; return; }
             
-            // LOGIKA TERCORET/MERAH JIKA TIDAK SELESAI
             container.innerHTML = acts.map(a => {
                 const isCompleted = a.status === 'Completed';
                 const titleClass = isCompleted ? 'font-medium text-lightText dark:text-darkText' : 'font-medium text-[#D0021B] line-through opacity-80';
@@ -871,14 +1022,19 @@
                     const iconCls = doneToday ? 'ph-check-circle' : 'ph-circle';
 
                     return `
-                    <div class="bg-lightSurface dark:bg-darkSurface rounded-2xl p-4 shadow-sm border border-lightSurface2 dark:border-darkSurface2 flex justify-between items-center">
-                        <div>
-                            <h4 class="font-semibold">${h.title}</h4>
+                    <div class="bg-lightSurface dark:bg-darkSurface rounded-2xl p-4 shadow-sm border border-lightSurface2 dark:border-darkSurface2 flex justify-between items-center gap-3">
+                        <div class="flex-1 min-w-0">
+                            <h4 class="font-semibold truncate">${h.title}</h4>
                             <p class="text-xs text-lightText2 mt-1"><i class="ph ph-fire text-[#F5A623]"></i> ${streak} day streak</p>
                         </div>
-                        <button onclick="toggleHabit(${h.id}, ${doneToday})" class="w-10 h-10 rounded-full flex items-center justify-center ${btnCls} smooth-transition hover:scale-105">
-                            <i class="ph ${iconCls} text-2xl"></i>
-                        </button>
+                        <div class="flex items-center gap-2 flex-shrink-0">
+                            <button onclick="openHabitModal(${h.id})" class="w-8 h-8 rounded-full flex items-center justify-center bg-lightSurface2 dark:bg-darkSurface2 text-lightText2 dark:text-darkText2 hover:scale-105 active:scale-95 smooth-transition" title="Edit kebiasaan">
+                                <i class="ph ph-pencil-simple text-base"></i>
+                            </button>
+                            <button onclick="toggleHabit(${h.id}, ${doneToday})" class="w-10 h-10 rounded-full flex items-center justify-center ${btnCls} smooth-transition hover:scale-105 active:scale-95">
+                                <i class="ph ${iconCls} text-2xl"></i>
+                            </button>
+                        </div>
                     </div>`;
                 }).join('');
             }
@@ -1008,6 +1164,50 @@
                 loadHabits();
             };
         });
+
+        /* --- HABIT MODAL (edit / delete) --- */
+        async function openHabitModal(id = null) {
+            document.getElementById('habit-form').reset();
+            document.getElementById('habit-id').value = '';
+            if (id) {
+                const { data: h } = await supabaseClient.from('habits').select('*').eq('id', id).single();
+                if (h) {
+                    document.getElementById('habit-modal-title').textContent = 'Edit Kebiasaan';
+                    document.getElementById('habit-id').value = h.id;
+                    document.getElementById('habit-title').value = h.title;
+                    document.getElementById('btn-habit-delete').classList.remove('hide');
+                }
+            } else {
+                document.getElementById('habit-modal-title').textContent = 'Tambah Kebiasaan';
+                document.getElementById('btn-habit-delete').classList.add('hide');
+            }
+            document.getElementById('modal-container-habit').classList.add('active');
+        }
+
+        document.getElementById('habit-form').onsubmit = async (e) => {
+            e.preventDefault();
+            if(!currentUser) return;
+            const title = document.getElementById('habit-title').value.trim();
+            if (!title) return;
+            const id = document.getElementById('habit-id').value;
+            if (id) {
+                await supabaseClient.from('habits').update({ title }).eq('id', id);
+            } else {
+                await supabaseClient.from('habits').insert({ user_id: currentUser.id, title });
+            }
+            closeAllModals();
+            loadHabits();
+        };
+
+        document.getElementById('btn-habit-delete').onclick = async () => {
+            const id = document.getElementById('habit-id').value;
+            if (!id) return;
+            if (!confirm('Hapus kebiasaan ini beserta seluruh riwayatnya?')) return;
+            await supabaseClient.from('habit_logs').delete().eq('habit_id', id);
+            await supabaseClient.from('habits').delete().eq('id', id);
+            closeAllModals();
+            loadHabits();
+        };
 
         /* --- RENDER HEALTH --- */
         async function loadHealth() {
@@ -1204,7 +1404,7 @@
         document.getElementById('fab-add').onclick = () => {
             if(!currentUser) return alert("Silakan login terlebih dahulu di menu Profil.");
             if(currentView === 'view-today') openActModal();
-            else if(currentView === 'view-habits') { document.getElementById('habit-form').reset(); document.getElementById('modal-container-habit').classList.add('active'); }
+            else if(currentView === 'view-habits') openHabitModal();
             else if(currentView === 'view-health') openHealthModal('run');
         };
 
@@ -1227,6 +1427,7 @@
                     document.getElementById('act-time').value = act.time;
                     document.getElementById('act-status').value = act.status;
                     document.getElementById('act-notes').value = act.notes || '';
+                    document.getElementById('act-reminder').checked = !!getReminders()[act.id];
                     document.querySelector(`.cat-chip[data-val="${act.category}"]`)?.click();
                 }
             } else {
@@ -1234,6 +1435,7 @@
                 document.getElementById('act-id').value = ''; 
                 document.getElementById('modal-title').textContent = "Tambah Aktivitas";
                 document.getElementById('btn-act-delete').classList.add('hide');
+                document.getElementById('act-reminder').checked = false;
                 const d = new Date(); d.setMinutes(Math.ceil(d.getMinutes()/5)*5);
                 document.getElementById('act-time').value = `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`;
                 document.querySelector('.cat-chip').click();
@@ -1241,9 +1443,22 @@
             document.getElementById('modal-container-activity').classList.add('active');
         }
 
+        document.getElementById('act-reminder').addEventListener('change', async (e) => {
+            if (e.target.checked) {
+                const ok = await requestNotificationPermission();
+                if (!ok) {
+                    alert('Izin notifikasi diperlukan untuk mengaktifkan pengingat.\nSilakan izinkan notifikasi Dayflow di pengaturan browser Anda.');
+                    e.target.checked = false;
+                }
+                updateNotifUI();
+            }
+        });
+
         document.getElementById('activity-form').onsubmit = async (e) => {
             e.preventDefault();
             if(!currentUser) return;
+            const reminderOn = document.getElementById('act-reminder').checked;
+
             const data = {
                 user_id: currentUser.id,
                 title: document.getElementById('act-title').value,
@@ -1254,29 +1469,31 @@
                 date: fmtDate(currentDate)
             };
             const id = document.getElementById('act-id').value;
-            
+
             if(id && id.trim() !== '') {
                 await supabaseClient.from('activities').update(data).eq('id', id);
+                setReminderState(id, reminderOn);
             } else {
-                await supabaseClient.from('activities').insert(data);
+                const { data: inserted, error } = await supabaseClient
+                    .from('activities').insert(data).select().single();
+                if (!error && inserted) setReminderState(inserted.id, reminderOn);
             }
-            
-            closeAllModals(); loadToday();
+
+            closeAllModals();
+            loadToday();
+            checkReminders();
         };
 
         document.getElementById('btn-act-delete').onclick = async () => {
             const id = document.getElementById('act-id').value;
-            if(id) { 
-                await supabaseClient.from('activities').delete().eq('id', id); 
-                closeAllModals(); loadToday(); 
+            if(id) {
+                if (!confirm('Hapus aktivitas ini?')) return;
+                await supabaseClient.from('activities').delete().eq('id', id);
+                const r = getReminders(); delete r[id];
+                localStorage.setItem('dayflow_reminders', JSON.stringify(r));
+                closeAllModals();
+                loadToday();
             }
-        };
-
-        document.getElementById('habit-form').onsubmit = async (e) => {
-            e.preventDefault();
-            if(!currentUser) return;
-            await supabaseClient.from('habits').insert({ user_id: currentUser.id, title: document.getElementById('habit-title').value });
-            closeAllModals(); loadHabits();
         };
 
         function openHealthModal(type) {
@@ -1373,11 +1590,23 @@
                     initRunMap();
                     setTimeout(() => { if (runMap) { try { runMap.invalidateSize(); } catch (e) {} } }, 300);
                 }
+                if(target === 'view-profile') updateNotifUI();
 
                 const fab = document.getElementById('fab-add');
                 if(['view-profile', 'view-calendar'].includes(target) || !currentUser) fab.classList.add('hide');
                 else fab.classList.remove('hide');
             };
+        });
+
+        /* --- PROFILE: ENABLE NOTIFICATION BUTTON --- */
+        document.getElementById('btn-enable-notif').addEventListener('click', async () => {
+            const ok = await requestNotificationPermission();
+            updateNotifUI();
+            if (ok) {
+                alert('Izin notifikasi aktif! Pengingat akan muncul saat jam aktivitas tiba.');
+            } else {
+                alert('Izin notifikasi ditolak atau tidak didukung. Silakan atur manual di pengaturan browser.');
+            }
         });
 
         /* --- INIT & SERVICE WORKER --- */
@@ -1389,6 +1618,7 @@
             
             try {
                 await checkAuth();
+                startReminderLoop();
             } catch (err) { console.error("Initialization Failed:", err); }
         });
 
